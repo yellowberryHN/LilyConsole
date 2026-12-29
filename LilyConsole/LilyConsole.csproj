@@ -1,10 +1,19 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project Sdk="Microsoft.NET.Sdk">
-    <Import Project="LilyConsoleCommon.props" />
     <PropertyGroup>
         <AssemblyName>LilyConsole</AssemblyName>
         <TargetFramework>net452</TargetFramework>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <OutputType>Library</OutputType>
+        <AppDesignerFolder>Properties</AppDesignerFolder>
+        <RootNamespace>LilyConsole</RootNamespace>
+        <FileAlignment>512</FileAlignment>
+        <LangVersion>7.3</LangVersion>
+        <Nullable>disable</Nullable>
+        <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+        <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+        <PlatformTarget>AnyCPU</PlatformTarget>
+        <Prefer32Bit>false</Prefer32Bit>
     </PropertyGroup>
     <ItemGroup>
         <Reference Include="System" />
@@ -16,9 +25,50 @@
     <ItemGroup>
         <PackageReference Include="HidSharp" Version="2.6.4" />
     </ItemGroup>
+    <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+        <DebugSymbols>true</DebugSymbols>
+        <DebugType>full</DebugType>
+        <Optimize>false</Optimize>
+        <OutputPath>bin\Debug\</OutputPath>
+        <DefineConstants>DEBUG;TRACE</DefineConstants>
+        <ErrorReport>prompt</ErrorReport>
+        <WarningLevel>4</WarningLevel>
+    </PropertyGroup>
+    <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+        <PlatformTarget>AnyCPU</PlatformTarget>
+        <DebugType>pdbonly</DebugType>
+        <Optimize>true</Optimize>
+        <OutputPath>bin\Release\</OutputPath>
+        <DefineConstants>TRACE</DefineConstants>
+        <ErrorReport>prompt</ErrorReport>
+        <WarningLevel>4</WarningLevel>
+    </PropertyGroup>
     <ItemGroup>
-      <Compile Include="FTDIController.cs" />
-      <Compile Include="Helpers\Drawing.cs" />
-      <Compile Include="Screen.cs" />
+        <Compile Include="IO4Controller.cs" />
+        <Compile Include="ReaderController.cs" />
+        <Compile Include="LightController.cs" />
+        <Compile Include="TouchController.cs" />
+        <Compile Include="Properties\AssemblyInfo.cs" />
+        <Compile Include="Types.cs" />
+        <Compile Include="VFDController.cs" />
+        <Compile Include="Screen.cs" />
+    </ItemGroup>
+    <ItemGroup>
+        <Compile Include="Helpers\USBIntLED.cs" />
+        <Compile Include="FTDIController.cs" />
+        <Compile Include="Helpers\FTD2XX\FTD2XX.cs" />
+        <Compile Include="Helpers\FTD2XX\Platform\IPlatformFuncs.cs" />
+        <Compile Include="Helpers\FTD2XX\Platform\PlatformFuncs.cs" />
+    </ItemGroup>
+    <ItemGroup>
+        <Compile Include="Helpers\Drawing.cs" />
+        <Compile Include="Helpers\LightPatternGenerator.cs" />
+        <Compile Include="Helpers\AmuseIC.cs" />
+    </ItemGroup>
+    <ItemGroup>
+        <Content Include="..\README.md" />
+    </ItemGroup>
+    <ItemGroup>
+        <None Remove="lib\**" />
     </ItemGroup>
 </Project>

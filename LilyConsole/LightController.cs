@@ -60,6 +60,8 @@ namespace LilyConsole
         /// <returns>The success state of the cleanup.</returns>
         public bool Close(bool clear = true)
         {
+            if(!Initialized) return true;
+            
             if (Handler == LightHandlerType.Off) return true;
 
             if (clear) Clear();
@@ -83,6 +85,8 @@ namespace LilyConsole
         /// <param name="frame">The frame to send.</param>
         public void SendLightFrame(LightFrame frame)
         {
+            if(!Initialized) return;
+            
             if (Handler == LightHandlerType.Off) return;
             
             frame.Flatten(ref _ledBuffer.rgbaValues);
@@ -110,6 +114,8 @@ namespace LilyConsole
         /// <param name="segments">A list of segments which are currently active.</param>
         public void SendLightFrame(LightFrame frame, List<ActiveSegment> segments)
         {
+            if (!Initialized) return;
+            
             if (Handler == LightHandlerType.Off) return;
             
             frame.AddTouchData(segments);
@@ -129,6 +135,32 @@ namespace LilyConsole
             }
             
             LastFrame = frame;
+        }
+
+        /// <summary>
+        /// Sends an array of <see cref="LightColor"/> directly to the LEDs.
+        /// </summary>
+        /// <remarks>This method assumes you have done all the data processing yourself! Proceed with caution!</remarks>
+        /// <param name="colors">The array of colors.</param>
+        public void SendRawData(LightColor[] colors)
+        {
+            if (!Initialized) return;
+            
+            if (Handler == LightHandlerType.Off) return;
+            
+            _ledBuffer.rgbaValues = colors;
+            
+            switch (Handler)
+            {
+                case LightHandlerType.USBIntLED:
+                    USBIntLED.Safe_USBIntLED_set(0, _ledBuffer);
+                    break;
+                case LightHandlerType.FTD2XX:
+                    // TODO: try to do FTD2XX stuff here
+                    break;
+                default:
+                    throw new NotSupportedException("Handler not supported");
+            }
         }
 
         public void Clear()

@@ -255,6 +255,7 @@ namespace LilyConsole
         /// The color, stored as ABGR. When marshalled, it gets flipped to RGBA
         /// </summary>
         /// <remarks>This is probably way unnecessary.</remarks>
+        [MarshalAs(UnmanagedType.U4)]
         public readonly uint value;
         
         public byte R => (byte)value;
@@ -388,10 +389,18 @@ namespace LilyConsole
             set => _colors[index] = value;
         }
         
+        [Obsolete("This interface sucks, probably don't use it")]
         public LightColor this[byte x, byte y]
         {
             get => GetSegmentColor(x, y);
             set => SetSegmentColor(x, y, value);
+        }
+        
+        [Obsolete("This interface sucks, probably don't use it")]
+        public LightColor this[ushort pixelX, ushort pixelY]
+        {
+            get => _colors[GetIndexFromCoordinate(pixelX, pixelY)];
+            set => _colors[GetIndexFromCoordinate(pixelX, pixelY)] = value;
         }
         
         public void FillColor(LightColor color)
@@ -463,6 +472,20 @@ namespace LilyConsole
                 lower = (ushort)(480 - ((x - 29) * 8 + (y - 3) * 2));
             
             return new[] { lower, (ushort)(lower + 1) };
+        }
+
+        public static int GetIndexFromCoordinate(int x, int y)
+        {
+            if (x > 59 || y > 7) throw new IndexOutOfRangeException();
+            
+            int index;
+
+            if (x < 30) // left side
+                index = (ushort)((29 - x) * 8 + (7 - y));
+            else // right side
+                index = (ushort)(480 - ((x - 29) * 8 + (y - 7)));
+            
+            return index;
         }
 
         public static LightLayer FromTouchData(List<ActiveSegment> segments)
