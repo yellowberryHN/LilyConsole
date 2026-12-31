@@ -61,6 +61,7 @@ namespace LilyConsole
         
         private readonly object _writeLock = new object(); 
         
+        /// <exception cref="IOException">Thrown when IO4 board was not found.</exception>
         public void Initialize(bool startPolling = true)
         {
             if (Initialized) return;
@@ -68,15 +69,14 @@ namespace LilyConsole
             _device = DeviceList.Local.GetHidDeviceOrNull(0x0CA3, 0x0021);
             if (_device == null)
             {
-                //throw new InvalidOperationException("IO4 HID device not found");
-                return;
+                throw new IOException("IO4 HID device not found");
             }
 
-            var _devConfig = new OpenConfiguration();
-            _devConfig.SetOption(OpenOption.Exclusive, true);
-            _devConfig.SetOption(OpenOption.Interruptible, true);
+            var devConfig = new OpenConfiguration();
+            devConfig.SetOption(OpenOption.Exclusive, true);
+            devConfig.SetOption(OpenOption.Interruptible, true);
 
-            _stream = _device.Open(_devConfig);
+            _stream = _device.Open(devConfig);
             _writeBuffer[0] = 16;
             
             Initialized = true;

@@ -176,21 +176,6 @@ namespace LilyConsole
     
     public enum SyncBoardSide
     {
-        // ToString hacks, don't use these
-        
-        /// <summary>
-        /// The left sync board. Don't use this, use <see cref="SyncBoardSide.Left"/>.
-        /// </summary>
-        [Obsolete("Use SyncBoardSide.Left instead", true)]
-        L = 0,
-        /// <summary>
-        /// The right sync board. Don't use this, use <see cref="SyncBoardSide.Right"/>.
-        /// </summary>
-        [Obsolete("Use SyncBoardSide.Right instead", true)]
-        R = 1,
-        
-        // Use these
-        
         /// <summary>
         /// The left sync board.
         /// </summary>
@@ -823,7 +808,7 @@ namespace LilyConsole
         {
             var sb = new StringBuilder();
 
-            sb.Append($"Buttons:\n");
+            sb.Append("Buttons:\n");
             
             foreach (var button in buttons)
             {

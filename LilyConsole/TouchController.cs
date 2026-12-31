@@ -12,7 +12,7 @@ namespace LilyConsole
 {
     public class TouchController
     {
-        public bool Initialized => LeftSide.Initialized && RightSide.Initialized;
+        public bool Initialized => LeftSide != null && RightSide != null && LeftSide.Initialized && RightSide.Initialized;
 
         /// <summary>
         /// Manager for the left side of the console.
@@ -32,18 +32,16 @@ namespace LilyConsole
 
         public SyncBoardThresholds Thresholds = SyncBoardThresholds.Defaults();
         
-        public event Action<List<ActiveSegment>> DataReceived;
+        public event Action<List<ActiveSegment>, SyncBoardSide> DataReceived;
 
-        public event Action<List<ActiveSegment>> TouchChanged;
-        public event Action<List<ActiveSegment>> TouchStarted;
-        public event Action<List<ActiveSegment>> TouchEnded;
+        public event Action<List<ActiveSegment>, SyncBoardSide> TouchChanged;
+        public event Action<List<ActiveSegment>, SyncBoardSide> TouchStarted;
+        public event Action<List<ActiveSegment>, SyncBoardSide> TouchEnded;
 
         /// <summary>
         /// The last retrieved touch information as a multidimensional array (4x60).
-        /// <br/><br/>
-        /// IMPORTANT: <see cref="TouchController.TouchData"/> is accessed [Y,X], <see cref="ActiveSegment"/> is addressed (X,Y)! 
         /// </summary>
-        public readonly bool[,] TouchData = new bool[4, 60];
+        public readonly bool[,] TouchData = new bool[60, 4];
         
         /// <summary>
         /// The last retrieved touch information as a list of coordinates.
@@ -52,8 +50,6 @@ namespace LilyConsole
         private readonly List<ActiveSegment> _lSegments = new List<ActiveSegment>();
         private readonly List<ActiveSegment> _rSegments = new List<ActiveSegment>();
         
-        
-
         /// <summary>
         /// Creates a new touch controller interface. This does not attempt communications with the console until
         /// <see cref="Initialize"/> is called.
@@ -70,10 +66,15 @@ namespace LilyConsole
         /// Creates a new connection to both sides of the console.
         /// </summary>
         /// <exception cref="System.IO.IOException">Will be thrown if serial port was not found.</exception>
+        /// <exception cref="System.IO.FileNotFoundException">Will be thrown if serial port was not found (on NET 6+).</exception>
         public void Initialize()
         {
             LeftSide = new SyncBoardController(_leftPort, SyncBoardSide.Left) { Thresholds = this.Thresholds, Normalized = true };
             RightSide = new SyncBoardController(_rightPort, SyncBoardSide.Right) { Thresholds = this.Thresholds, Normalized = true };
+            
+            // initialize first to prevent null ref in events???
+            LeftSide.Initialize();
+            RightSide.Initialize();
             
             LeftSide.DataReceived += OnTouchData;
             RightSide.DataReceived += OnTouchData;
@@ -83,37 +84,58 @@ namespace LilyConsole
 
             LeftSide.TouchStarted += OnTouchStarted;
             RightSide.TouchStarted += OnTouchStarted;
-            
-            LeftSide.Initialize();
-            RightSide.Initialize();
         }
 
         private void OnTouchData(List<ActiveSegment> segments, SyncBoardSide side)
         {
-            _lSegments.Clear();
-            _lSegments.AddRange(segments);
-            _rSegments.Clear();
-            _rSegments.AddRange(segments);
-            MergeSegments();
+            switch (side)
+            {
+                case SyncBoardSide.Left:
+                    _lSegments.Clear();
+                    _lSegments.AddRange(segments);
+                    break;
+                case SyncBoardSide.Right:
+                    _rSegments.Clear();
+                    _rSegments.AddRange(segments);
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(side), side, null);
+            }
+
+            MergeSegments(side);
         }
 
         private void OnTouchChanged(List<ActiveSegment> segments, SyncBoardSide side)
         {
-            TouchChanged?.Invoke(Segments);
+            TouchChanged?.Invoke(Segments, side);
         }
 
         private void OnTouchStarted(List<ActiveSegment> segments, SyncBoardSide side)
         {
-            
+            TouchStarted?.Invoke(Segments, side);
         }
 
-        private void MergeSegments()
+        private void OnTouchEnded(List<ActiveSegment> segments, SyncBoardSide side)
+        {
+            TouchEnded?.Invoke(Segments, side);
+        }
+
+        // TODO: this gets called once per side updated, probably should check if both sides are ready somehow
+        private void MergeSegments(SyncBoardSide side)
         {
             Segments.Clear();
             Segments.AddRange(_lSegments);
             Segments.AddRange(_rSegments);
+
+            for (var x = 0; x < 60; x++)
+            {
+                for (var y = 0; y < 4; y++)
+                {
+                    TouchData[x, y] = x >= 30 ? RightSide.TouchData[x - 30, y] : LeftSide.TouchData[x, y];
+                }
+            }
             
-            DataReceived?.Invoke(Segments);
+            DataReceived?.Invoke(Segments, side);
         }
 
         /// <summary>
@@ -153,7 +175,7 @@ namespace LilyConsole
             {
                 for (byte column = 0; column < 60; column++)
                 {
-                    _debugSb.Append(TouchData[row, column] ? "\u2588" : "\u2591");
+                    _debugSb.Append(TouchData[column, row] ? "\u2588" : "\u2591");
                 }
                 _debugSb.Append("\n");
             }
@@ -218,12 +240,10 @@ namespace LilyConsole
         /// <summary>
         /// The last retrieved touch information as a multidimensional array (4x30).
         /// The coordinates are relative to the inner top corner of their side being 0,0
-        /// <br/><br/>
-        /// IMPORTANT: <see cref="SyncBoardController.TouchData"/> is accessed [Y,X], <see cref="ActiveSegment"/> is addressed (X,Y)! 
         /// </summary>
         /// <remarks>Potentially subject to race conditions, depending on how you set up your touch polling.</remarks>
-        public readonly bool[,] TouchData = new bool[4,30];
-        private readonly bool[,] _prevTouchData = new bool[4,30];
+        public readonly bool[,] TouchData = new bool[30,4];
+        private readonly bool[,] _prevTouchData = new bool[30,4];
         
         
         /// <summary>
@@ -262,7 +282,7 @@ namespace LilyConsole
             if (Initialized) return;
             
             port = new SerialPort(portName, 115200);
-            port.ReadTimeout = 0;
+            port.ReadTimeout = -1;
             
             port.Open();
             ShutUpPlease();
@@ -339,7 +359,7 @@ namespace LilyConsole
             var cmd = RequestCommand(TouchCommandType.GetUnitBoardVersion);
             var info = Encoding.ASCII.GetString(cmd.Data);
             SyncVersion = info.Substring(0, 6);
-            if (info[6] != Side.ToString()[0]) throw new InvalidDataException("Sync Board disagrees which side it is!");
+            if (info[6] != Side.ToString()[0]) throw new InvalidDataException($"Sync Board disagrees which side it is! Expected '{Side.ToString()[0]}', got '{info[6]}'");
             for (var i = 0; i < 6; i++)
             {
                 UnitVersions[i] = info.Substring(7+(i*6), 6);
@@ -438,8 +458,14 @@ namespace LilyConsole
             {
                 throw new NotSupportedException("Command size not known!");
             }
-            
-            port.Read(_readBuffer, 0, cmdSize);
+
+            var bytesRemaining = cmdSize;
+
+            while (bytesRemaining != 0)
+            {
+                var recvSize = port.Read(_readBuffer, cmdSize - bytesRemaining, bytesRemaining);
+                bytesRemaining -= recvSize;
+            }
             
             if (!TouchCommand.ValidateChecksum(_readBuffer, cmdSize) && ThrowOnChecksumError)
             {
@@ -464,13 +490,23 @@ namespace LilyConsole
         private readonly List<ActiveSegment> _segmentsTouchStart = new List<ActiveSegment>();
         private readonly List<ActiveSegment> _segmentsTouchEnd = new List<ActiveSegment>();
 
-        private bool ReadTouchData()
+        private bool ReadTouchData(CancellationToken token)
         {
             _segmentsTouchStart.Clear();
             _segmentsTouchEnd.Clear();
 
             var touchSize = TouchCommand.ReadSize[_touchType];
-            port.Read(_readBuffer, 0, touchSize);
+            //port.Read(_readBuffer, 0, touchSize);
+            
+            var bytesRemaining = touchSize;
+
+            while (bytesRemaining != 0 && !token.IsCancellationRequested)
+            {
+                var recvSize = port.Read(_readBuffer, touchSize - bytesRemaining, bytesRemaining);
+                bytesRemaining -= recvSize;
+            }
+            
+            if(token.IsCancellationRequested) return false;
             
             if (_readBuffer[0] != (byte)_touchType)
             {
@@ -512,15 +548,15 @@ namespace LilyConsole
                         if (active)
                         {
                             Segments.Add(new ActiveSegment(sX, row));
-                            TouchData[row, tX] = true;
+                            TouchData[tX, row] = true;
                         }
 
-                        switch (TouchData[row, tX])
+                        switch (TouchData[tX, row])
                         {
-                            case true when !_prevTouchData[row, tX]:
+                            case true when !_prevTouchData[tX, row]:
                                 _segmentsTouchStart.Add(new ActiveSegment(sX, row));
                                 break;
-                            case false when _prevTouchData[row, tX]:
+                            case false when _prevTouchData[tX, row]:
                                 _segmentsTouchEnd.Add(new ActiveSegment(sX, row));
                                 break;
                         }
@@ -581,25 +617,35 @@ namespace LilyConsole
         {
             Thread.CurrentThread.Priority = ThreadPriority.AboveNormal;
 
-            while (!token.IsCancellationRequested)
+            try
             {
-                if (!ReadTouchData()) continue;
+                while (!token.IsCancellationRequested)
+                {
+                    if (!ReadTouchData(token)) continue;
 
-                // this won't get called if loop state is identical after 2 calls, does this make sense?
-                DataReceived?.Invoke(Segments, Side);
-                
-                if (_segmentsTouchStart.Any() || _segmentsTouchEnd.Any())
-                    TouchChanged?.Invoke(Segments, Side);
-                if (_segmentsTouchStart.Any())
-                    TouchStarted?.Invoke(_segmentsTouchStart, Side);
-                if (_segmentsTouchEnd.Any())
-                    TouchEnded?.Invoke(_segmentsTouchEnd, Side);
+                    // this won't get called if loop state is identical after 2 calls, does this make sense?
+                    DataReceived?.Invoke(Segments, Side);
+
+                    if (_segmentsTouchStart.Any() || _segmentsTouchEnd.Any())
+                        TouchChanged?.Invoke(Segments, Side);
+                    if (_segmentsTouchStart.Any())
+                        TouchStarted?.Invoke(_segmentsTouchStart, Side);
+                    if (_segmentsTouchEnd.Any())
+                        TouchEnded?.Invoke(_segmentsTouchEnd, Side);
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(ex);
+                StopTouchStream();
             }
         }
 
         public void StopTouchStream()
         {
             if (!Initialized || _pollTask == null) return;
+            
+            Console.WriteLine("Stopping touch stream...");
             
             _pollCts.Cancel();
             _pollTask.Wait();
@@ -646,7 +692,7 @@ namespace LilyConsole
             {
                 for (byte column = 0; column < 30; column++)
                 {
-                    _debugSb.Append(TouchData[row, column] ? "\u2588" : "\u2591");
+                    _debugSb.Append(TouchData[column, row] ? "\u2588" : "\u2591");
                 }
                 _debugSb.Append("\n");
             }
