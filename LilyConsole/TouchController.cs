@@ -67,6 +67,8 @@ namespace LilyConsole
         /// </summary>
         /// <exception cref="System.IO.IOException">Will be thrown if serial port was not found.</exception>
         /// <exception cref="System.IO.FileNotFoundException">Will be thrown if serial port was not found (on NET 6+).</exception>
+        /// <exception cref="InvalidDataException">Will be thrown if <see cref="SyncBoardController.SetThresholds"/> fails.
+        /// This is probably fine to ignore.</exception>
         public void Initialize()
         {
             LeftSide = new SyncBoardController(_leftPort, SyncBoardSide.Left) { Thresholds = this.Thresholds, Normalized = true };

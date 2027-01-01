@@ -20,7 +20,7 @@ namespace LilyConsole.Helpers
         {
             if((idm[0] >> 4 & 0xF) != 0) throw new ArgumentException("Not an AIC card");
             
-            var data = idm;
+            var data = (byte[])idm.Clone();
             Array.Reverse(data);
 
             data = Unpack(Encrypt(data));
